@@ -78,21 +78,21 @@
 </head>
 <body class="h-screen w-screen overflow-hidden text-slate-800 flex flex-col justify-between p-3 md:p-4 select-none">
 
-    <!-- 1. 頂部頁頭 (簡潔雙層構造：標題 + 新聞跑馬燈) -->
+    <!-- 1. 頂部頁頭 (標題 + 新聞跑馬燈 + 系統時間 + 控制按鈕) -->
     <header class="w-full shrink-0 mb-2">
-        <div class="flex items-center justify-between gap-3 bg-amber-800 text-white px-4 py-2 rounded-2xl shadow-md border-2 border-amber-900">
+        <div class="flex items-center justify-between gap-2 md:gap-3 bg-amber-800 text-white px-4 py-2 rounded-2xl shadow-md border-2 border-amber-900">
             <!-- 標題與 Logo -->
-            <div class="flex items-center space-x-3 shrink-0">
+            <div class="flex items-center space-x-2.5 shrink-0">
                 <span class="bg-amber-100 text-amber-900 px-2.5 py-1 rounded-xl text-xl font-black shadow-inner">🌾</span>
                 <div>
-                    <h1 class="text-xl md:text-2xl font-black tracking-wide flex items-center gap-2">
-                        湖北穀倉 <span class="bg-amber-600 text-amber-100 text-xs px-2 py-0.5 rounded-full border border-amber-400 font-bold">16:9 投影大牌</span>
+                    <h1 class="text-lg md:text-2xl font-black tracking-wide flex items-center gap-2">
+                        湖北穀倉
                     </h1>
                 </div>
             </div>
 
             <!-- 跑馬燈新聞快報 (融入頂部) -->
-            <div class="flex-1 max-w-2xl mx-2 bg-amber-950/60 rounded-xl px-3 py-1 border border-amber-700/50 flex items-center overflow-hidden">
+            <div class="flex-1 max-w-xl mx-1 bg-amber-950/60 rounded-xl px-3 py-1 border border-amber-700/50 flex items-center overflow-hidden">
                 <span class="bg-red-500 text-white font-black text-xs px-2 py-0.5 rounded shrink-0 mr-2 flex items-center gap-1 shadow-sm">
                     <i class="fa-solid fa-bullhorn text-[10px] animate-bounce"></i> 快報
                 </span>
@@ -103,11 +103,19 @@
                 </div>
             </div>
 
-            <!-- 右側功能按鈕與連線狀態 -->
+            <!-- 右側系統時間、連線狀態與功能按鈕 -->
             <div class="flex items-center gap-2 shrink-0">
-                <span id="syncStatusBadge" class="hidden sm:inline-flex items-center gap-1.5 bg-amber-950/70 text-amber-200 border border-amber-600/60 px-2.5 py-1 rounded-xl text-[11px] font-bold">
+                <!-- 電腦系統日期與時間 -->
+                <div id="systemClock" class="hidden md:flex items-center gap-1.5 bg-amber-950/75 text-amber-100 border border-amber-600/60 px-3 py-1 rounded-xl text-xs font-bold tabular-nums shadow-inner">
+                    <i class="fa-regular fa-clock text-amber-300"></i>
+                    <span id="clockText">載入時間中...</span>
+                </div>
+
+                <!-- 雲端同步狀態 -->
+                <span id="syncStatusBadge" class="hidden xl:inline-flex items-center gap-1.5 bg-amber-950/70 text-amber-200 border border-amber-600/60 px-2.5 py-1 rounded-xl text-[11px] font-bold">
                     <i class="fa-solid fa-spinner fa-spin"></i> 連線中...
                 </span>
+
                 <button type="button" onclick="openControlModal()" class="bg-amber-500 hover:bg-amber-400 text-amber-950 px-3 py-1.5 rounded-xl font-black transition flex items-center gap-1.5 shadow border border-amber-300 text-xs cursor-pointer">
                     <i class="fa-solid fa-sliders"></i> <span>調整行情</span>
                 </button>
@@ -167,10 +175,10 @@
             </div>
         </div>
 
-        <!-- 2. 小麥穀 (WHT) -->
+        <!-- 2. 小麥穀 (WHEAT) -->
         <div id="card-wheat" class="stock-card bg-white rounded-2xl p-3 md:p-4 border-2 border-amber-200 shadow-md flex flex-col justify-between relative">
             <div class="absolute top-0 right-0 bg-amber-400 text-amber-900 font-black text-[11px] px-3 py-1 rounded-bl-xl shadow-sm">
-                WHT
+                WHEAT
             </div>
 
             <div>
@@ -309,7 +317,7 @@
                     <div class="bg-white p-2.5 rounded-xl border border-amber-200 shadow-sm">
                         <div class="font-black text-amber-950 text-sm mb-2 flex items-center justify-between">
                             <span>🌾 小麥穀</span>
-                            <span class="text-[10px] bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded font-bold">WHT</span>
+                            <span class="text-[10px] bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded font-bold">WHEAT</span>
                         </div>
                         <div class="grid grid-cols-2 gap-2 text-xs">
                             <div>
@@ -416,9 +424,7 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
         import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-        // =====================================================================
-        // 🔴 請在這裡填入你的真實 Firebase 設定 (firebaseConfig)
-        // =====================================================================
+        // Firebase 專案設定
         const firebaseConfig = {
             apiKey: "AIzaSyAvd96tLK4YNkXrT1YIt--Hfm6fb_uyRLA",
             authDomain: "hbpsstock.firebaseapp.com",
@@ -428,7 +434,6 @@
             messagingSenderId: "820579603997",
             appId: "1:820579603997:web:490da467e6d108df1798f4"
         };
-        // =====================================================================
 
         const STORAGE_KEY = 'hubei_granary_stock_v1';
         const DB_PATH = 'hubei_granary/market_state';
@@ -436,6 +441,24 @@
         let db = null;
         let marketRef = null;
         let isFirebaseReady = false;
+
+        // 電腦系統日期與時間即時更新
+        function updateSystemClock() {
+            const clockEl = document.getElementById('clockText');
+            if (!clockEl) return;
+
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const weekDays = ['日', '一', '二', '三', '四', '五', '六'];
+            const weekDay = weekDays[now.getDay()];
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+
+            clockEl.textContent = `${year}/${month}/${day} (${weekDay}) ${hours}:${minutes}:${seconds}`;
+        }
 
         const DEFAULT_MARKET_STATE = {
             news: '📢 今日湖北天氣晴朗，土地肥沃，穀物成長順利！請各位同學密切注意價格波動！',
@@ -460,7 +483,7 @@
 
             if (status === 'connected') {
                 if (badge) {
-                    badge.className = "hidden sm:inline-flex items-center gap-1.5 bg-emerald-950/80 text-emerald-300 border border-emerald-500/60 px-2.5 py-1 rounded-xl text-[11px] font-bold";
+                    badge.className = "hidden xl:inline-flex items-center gap-1.5 bg-emerald-950/80 text-emerald-300 border border-emerald-500/60 px-2.5 py-1 rounded-xl text-[11px] font-bold";
                     badge.innerHTML = `<i class="fa-solid fa-cloud"></i> ${text}`;
                 }
                 if (hint) {
@@ -471,7 +494,7 @@
                 if (hint) hint.textContent = "雲端同步中...";
             } else {
                 if (badge) {
-                    badge.className = "hidden sm:inline-flex items-center gap-1.5 bg-red-950/80 text-red-200 border border-red-400/60 px-2.5 py-1 rounded-xl text-[11px] font-bold";
+                    badge.className = "hidden xl:inline-flex items-center gap-1.5 bg-red-950/80 text-red-200 border border-red-400/60 px-2.5 py-1 rounded-xl text-[11px] font-bold";
                     badge.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> ${text}`;
                 }
                 if (hint) {
@@ -838,6 +861,8 @@
 
         // 確保不論 DOM 是否已載入完成都能正確啟動初始化
         function bootApp() {
+            updateSystemClock();
+            setInterval(updateSystemClock, 1000);
             initCharts();
             syncInputFields();
             renderNews();
