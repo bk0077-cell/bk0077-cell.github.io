@@ -1,552 +1,950 @@
-<!DOCTYPE html><html lang="zh-TW">
+<!DOCTYPE html>
+<html lang="zh-TW">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>湖北穀倉股市行情看板</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
-    body {
-      font-family: 'Noto Sans TC', sans-serif;
-      background-color: #fdfbf7;
-    }
-    .custom-scrollbar::-webkit-scrollbar {
-      width: 6px;
-    }
-    .custom-scrollbar::-webkit-scrollbar-track {
-      background: #f1f1f1;
-    }
-    .custom-scrollbar::-webkit-scrollbar-shadow {
-      background: #888;
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>湖北穀倉股市行情看板 (16:9 橫向特化版)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome 圖示庫 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js 圖表庫 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts 圓體字型 -->
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        barn: {
+                            wood: '#8B5A2B',
+                            lightwood: '#F5EBE0',
+                            warmbg: '#FFFBEB',
+                            primary: '#E0A96D',
+                            accent: '#D97706',
+                            red: '#DC2626',   // 台股上漲為紅
+                            green: '#16A34A', // 台股下跌為綠
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['"Zen Maru Gothic"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Zen Maru Gothic', sans-serif;
+            background-color: #FEF3C7;
+            background-image: radial-gradient(#FDE68A 1.5px, transparent 1.5px);
+            background-size: 24px 24px;
+        }
+
+        /* 跑馬燈動畫 */
+        @keyframes marquee {
+            0% { transform: translateX(100%); }
+            100% { transform: translateX(-100%); }
+        }
+        .animate-marquee {
+            display: inline-block;
+            white-space: nowrap;
+            animation: marquee 25s linear infinite;
+        }
+        .animate-marquee:hover {
+            animation-play-state: paused;
+        }
+
+        /* 3D 卡片微微浮起效果 */
+        .stock-card {
+            transition: all 0.25s ease-out;
+        }
+        .stock-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px -4px rgba(0, 0, 0, 0.08);
+        }
+
+        /* 針對隱藏滾動條優化 */
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+    </style>
 </head>
-<body class="h-screen w-screen overflow-hidden bg-amber-50/30 text-stone-800 flex flex-col justify-between p-4 selection:bg-amber-200">
+<body class="h-screen w-screen overflow-hidden text-slate-800 flex flex-col justify-between p-3 md:p-4 select-none">
 
-  <!-- 頂部標題列 -->
-  <header class="flex justify-between items-center bg-stone-900 text-stone-100 px-6 py-3 rounded-2xl shadow-md shrink-0">
-    <div class="flex items-center space-x-3">
-      <div class="bg-amber-500 text-stone-900 p-2 rounded-xl text-xl font-extrabold tracking-wider">
-        🌾 湖北穀倉
-      </div>
-      <div>
-        <h1 class="text-xl md:text-2xl font-black tracking-wide text-amber-400">農產品股市行情大牌</h1>
-        <p class="text-xs text-stone-400">即時價格動態與課堂互動看板</p>
-      </div>
-    </div>
-    
-    <div class="flex items-center space-x-3">
-      <button id="openControlBtn" onclick="toggleModal(true)" class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-4 py-2 rounded-xl text-sm transition-all shadow hover:shadow-lg flex items-center space-x-1 active:scale-95">
-        <span>⚙️ 調整行情 / 同步</span>
-      </button>
-      <button onclick="toggleFullscreen()" class="bg-stone-700 hover:bg-stone-600 text-stone-200 font-bold px-4 py-2 rounded-xl text-sm transition-all shadow active:scale-95">
-        📺 全螢幕
-      </button>
-    </div>
-  </header>
+    <!-- 1. 頂部頁頭 (簡潔雙層構造：標題 + 新聞跑馬燈) -->
+    <header class="w-full shrink-0 mb-2">
+        <div class="flex items-center justify-between gap-3 bg-amber-800 text-white px-4 py-2 rounded-2xl shadow-md border-2 border-amber-900">
+            <!-- 標題與 Logo -->
+            <div class="flex items-center space-x-3 shrink-0">
+                <span class="bg-amber-100 text-amber-900 px-2.5 py-1 rounded-xl text-xl font-black shadow-inner">🌾</span>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-black tracking-wide flex items-center gap-2">
+                        湖北穀倉 <span class="bg-amber-600 text-amber-100 text-xs px-2 py-0.5 rounded-full border border-amber-400 font-bold">16:9 投影大牌</span>
+                    </h1>
+                </div>
+            </div>
 
-  <!-- 跑馬燈新聞快報 -->
-  <div class="bg-amber-100/80 border border-amber-200/80 rounded-xl px-4 py-2 my-2 flex items-center shadow-sm shrink-0">
-    <span class="bg-red-600 text-white font-black text-xs px-2 py-1 rounded-md mr-3 shrink-0 animate-pulse">
-      穀倉快報
-    </span>
-    <div class="overflow-hidden whitespace-nowrap w-full">
-      <p id="newsMarquee" class="text-stone-700 font-bold text-sm md:text-base inline-block animate-marquee">
-        歡迎來到湖北穀倉股市行情！今日穀物交易熱烈開盤，請密切關注市場波動與行情資訊。
-      </p>
-    </div>
-  </div>
+            <!-- 跑馬燈新聞快報 (融入頂部) -->
+            <div class="flex-1 max-w-2xl mx-2 bg-amber-950/60 rounded-xl px-3 py-1 border border-amber-700/50 flex items-center overflow-hidden">
+                <span class="bg-red-500 text-white font-black text-xs px-2 py-0.5 rounded shrink-0 mr-2 flex items-center gap-1 shadow-sm">
+                    <i class="fa-solid fa-bullhorn text-[10px] animate-bounce"></i> 快報
+                </span>
+                <div class="overflow-hidden w-full relative">
+                    <div id="marqueeText" class="animate-marquee font-bold text-xs md:text-sm text-amber-100">
+                        📢 今日湖北天氣晴朗，土地肥沃，穀物成長順利！請各位同學密切注意價格波動！
+                    </div>
+                </div>
+            </div>
 
-  <!-- 16:9 橫向三欄主要看板區域 -->
-  <main class="grid grid-cols-3 gap-4 flex-1 my-1 min-h-0">
-    
-    <!-- 玉米穀 -->
-    <div id="card-corn" class="bg-white rounded-2xl border-2 border-stone-200 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all">
-      <div class="flex justify-between items-start">
-        <div>
-          <div class="flex items-center space-x-2">
-            <span class="text-3xl">🌽</span>
-            <h2 class="text-2xl md:text-3xl font-black text-stone-800">玉米穀</h2>
-          </div>
-          <span class="text-xs font-bold text-stone-400 tracking-wider">CORN / MARKET</span>
+            <!-- 右側功能按鈕與連線狀態 -->
+            <div class="flex items-center gap-2 shrink-0">
+                <span id="syncStatusBadge" class="hidden sm:inline-flex items-center gap-1.5 bg-amber-950/70 text-amber-200 border border-amber-600/60 px-2.5 py-1 rounded-xl text-[11px] font-bold">
+                    <i class="fa-solid fa-spinner fa-spin"></i> 連線中...
+                </span>
+                <button onclick="openControlModal()" class="bg-amber-500 hover:bg-amber-400 text-amber-950 px-3 py-1.5 rounded-xl font-black transition flex items-center gap-1.5 shadow border border-amber-300 text-xs cursor-pointer">
+                    <i class="fa-solid fa-sliders"></i> <span>調整行情</span>
+                </button>
+                <button onclick="toggleFullscreen()" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-xl font-bold transition flex items-center gap-1.5 shadow border border-amber-400 text-xs cursor-pointer">
+                    <i class="fa-solid fa-expand" id="fullscreenIcon"></i> <span id="fullscreenBtnText">全螢幕</span>
+                </button>
+            </div>
         </div>
-        <div id="badge-corn" class="px-3 py-1 rounded-full text-sm font-black text-white bg-red-500 shadow-sm flex items-center space-x-1">
-          <span id="icon-corn">▲</span>
-          <span id="changePercent-corn">+0.00%</span>
-        </div>
-      </div>
+    </header>
 
-      <div class="my-auto py-2">
-        <div class="text-xs font-bold text-stone-400 mb-1">當日最新價格</div>
-        <div class="flex items-baseline space-x-2">
-          <span class="text-stone-500 font-bold text-xl">$</span>
-          <span id="price-corn" class="text-5xl md:text-6xl lg:text-7xl font-black text-stone-900 tracking-tight">100</span>
-        </div>
-        
-        <div class="mt-4 flex justify-between items-center text-sm border-t border-stone-100 pt-3">
-          <span class="text-stone-500 font-bold">昨日收盤價</span>
-          <span id="prev-corn" class="text-stone-700 font-black text-lg">$100</span>
-        </div>
-        <div class="flex justify-between items-center text-sm mt-1">
-          <span class="text-stone-500 font-bold">當日漲跌價差</span>
-          <span id="diff-corn" class="font-black text-lg text-red-600">+0</span>
-        </div>
-      </div>
+    <!-- 2. 中間核心看板：3 穀並排 (Grid 3 Columns, h-full fit) -->
+    <main class="w-full flex-1 grid grid-cols-3 gap-3 md:gap-4 overflow-hidden py-1">
 
-      <!-- Sparkline 趨勢圖 -->
-      <div class="w-full bg-stone-50 p-2 rounded-xl border border-stone-100">
-        <div class="text-[10px] font-bold text-stone-400 mb-1">近期價格走勢</div>
-        <svg id="sparkline-corn" class="w-full h-12 stroke-current text-red-500 fill-none" viewBox="0 0 100 30" preserveAspectRatio="none">
-          <path id="path-corn" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M 0 15 L 20 15 L 40 15 L 60 15 L 80 15 L 100 15" />
-        </svg>
-      </div>
-    </div>
-
-    <!-- 小麥穀 -->
-    <div id="card-wheat" class="bg-white rounded-2xl border-2 border-stone-200 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all">
-      <div class="flex justify-between items-start">
-        <div>
-          <div class="flex items-center space-x-2">
-            <span class="text-3xl">🌾</span>
-            <h2 class="text-2xl md:text-3xl font-black text-stone-800">小麥穀</h2>
-          </div>
-          <span class="text-xs font-bold text-stone-400 tracking-wider">WHEAT / MARKET</span>
-        </div>
-        <div id="badge-wheat" class="px-3 py-1 rounded-full text-sm font-black text-white bg-red-500 shadow-sm flex items-center space-x-1">
-          <span id="icon-wheat">▲</span>
-          <span id="changePercent-wheat">+0.00%</span>
-        </div>
-      </div>
-
-      <div class="my-auto py-2">
-        <div class="text-xs font-bold text-stone-400 mb-1">當日最新價格</div>
-        <div class="flex items-baseline space-x-2">
-          <span class="text-stone-500 font-bold text-xl">$</span>
-          <span id="price-wheat" class="text-5xl md:text-6xl lg:text-7xl font-black text-stone-900 tracking-tight">100</span>
-        </div>
-        
-        <div class="mt-4 flex justify-between items-center text-sm border-t border-stone-100 pt-3">
-          <span class="text-stone-500 font-bold">昨日收盤價</span>
-          <span id="prev-wheat" class="text-stone-700 font-black text-lg">$100</span>
-        </div>
-        <div class="flex justify-between items-center text-sm mt-1">
-          <span class="text-stone-500 font-bold">當日漲跌價差</span>
-          <span id="diff-wheat" class="font-black text-lg text-red-600">+0</span>
-        </div>
-      </div>
-
-      <!-- Sparkline 趨勢圖 -->
-      <div class="w-full bg-stone-50 p-2 rounded-xl border border-stone-100">
-        <div class="text-[10px] font-bold text-stone-400 mb-1">近期價格走勢</div>
-        <svg id="sparkline-wheat" class="w-full h-12 stroke-current text-red-500 fill-none" viewBox="0 0 100 30" preserveAspectRatio="none">
-          <path id="path-wheat" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M 0 15 L 20 15 L 40 15 L 60 15 L 80 15 L 100 15" />
-        </svg>
-      </div>
-    </div>
-
-    <!-- 稻米穀 -->
-    <div id="card-rice" class="bg-white rounded-2xl border-2 border-stone-200 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all">
-      <div class="flex justify-between items-start">
-        <div>
-          <div class="flex items-center space-x-2">
-            <span class="text-3xl">🍚</span>
-            <h2 class="text-2xl md:text-3xl font-black text-stone-800">稻米穀</h2>
-          </div>
-          <span class="text-xs font-bold text-stone-400 tracking-wider">RICE / MARKET</span>
-        </div>
-        <div id="badge-rice" class="px-3 py-1 rounded-full text-sm font-black text-white bg-red-500 shadow-sm flex items-center space-x-1">
-          <span id="icon-rice">▲</span>
-          <span id="changePercent-rice">+0.00%</span>
-        </div>
-      </div>
-
-      <div class="my-auto py-2">
-        <div class="text-xs font-bold text-stone-400 mb-1">當日最新價格</div>
-        <div class="flex items-baseline space-x-2">
-          <span class="text-stone-500 font-bold text-xl">$</span>
-          <span id="price-rice" class="text-5xl md:text-6xl lg:text-7xl font-black text-stone-900 tracking-tight">100</span>
-        </div>
-        
-        <div class="mt-4 flex justify-between items-center text-sm border-t border-stone-100 pt-3">
-          <span class="text-stone-500 font-bold">昨日收盤價</span>
-          <span id="prev-rice" class="text-stone-700 font-black text-lg">$100</span>
-        </div>
-        <div class="flex justify-between items-center text-sm mt-1">
-          <span class="text-stone-500 font-bold">當日漲跌價差</span>
-          <span id="diff-rice" class="font-black text-lg text-red-600">+0</span>
-        </div>
-      </div>
-
-      <!-- Sparkline 趨勢圖 -->
-      <div class="w-full bg-stone-50 p-2 rounded-xl border border-stone-100">
-        <div class="text-[10px] font-bold text-stone-400 mb-1">近期價格走勢</div>
-        <svg id="sparkline-rice" class="w-full h-12 stroke-current text-red-500 fill-none" viewBox="0 0 100 30" preserveAspectRatio="none">
-          <path id="path-rice" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M 0 15 L 20 15 L 40 15 L 60 15 L 80 15 L 100 15" />
-        </svg>
-      </div>
-    </div>
-
-  </main>
-
-  <!-- 頁尾快速控制與資訊 -->
-  <footer class="bg-stone-900 text-stone-300 px-6 py-2.5 rounded-xl flex justify-between items-center text-xs md:text-sm font-bold shrink-0">
-    <div class="flex items-center space-x-4">
-      <span>交易狀態：<span class="text-emerald-400">● 正常開市中</span></span>
-      <span>當前天數：<span id="dayCounter" class="text-amber-400 font-black text-base">Day 1</span></span>
-    </div>
-    <div class="flex space-x-2">
-      <button onclick="randomFluctuate()" class="bg-stone-700 hover:bg-stone-600 text-amber-300 px-3 py-1 rounded-lg transition active:scale-95">
-        🎲 隨機波動
-      </button>
-      <button onclick="nextDay()" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-1 rounded-lg transition active:scale-95">
-        ⏩ 推進至下一天
-      </button>
-    </div>
-  </footer>
-
-  <!-- 獨立控制面板 Modal 視窗 -->
-  <div id="controlModal" class="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl shadow-2xl border border-stone-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
-      
-      <!-- Modal 頂部 -->
-      <div class="bg-stone-900 text-white px-6 py-4 flex justify-between items-center shrink-0">
-        <div class="flex items-center space-x-2">
-          <span class="text-amber-400 text-xl">⚙️</span>
-          <h3 class="text-xl font-black">股市行情控制台 & 同步設定</h3>
-        </div>
-        <button onclick="toggleModal(false)" class="text-stone-400 hover:text-white font-black text-xl px-2">✕</button>
-      </div>
-
-      <!-- Modal 內容 (可滾動) -->
-      <div class="p-6 overflow-y-auto space-y-6 custom-scrollbar flex-1">
-        
-        <!-- 1. 價格調整區 -->
-        <div>
-          <h4 class="text-base font-black text-stone-800 mb-3 flex items-center">
-            <span class="bg-amber-100 text-amber-800 text-xs px-2 py-0.5 rounded-md mr-2">Step 1</span>
-            修改穀物價格（昨日與當日）
-          </h4>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- 1. 玉米穀 (CORN) -->
+        <div id="card-corn" class="stock-card bg-white rounded-2xl p-3 md:p-4 border-2 border-amber-200 shadow-md flex flex-col justify-between relative">
+            <div class="absolute top-0 right-0 bg-yellow-400 text-amber-900 font-black text-[11px] px-3 py-1 rounded-bl-xl shadow-sm">
+                CORN
+            </div>
             
-            <!-- 玉米穀輸入框 -->
-            <div class="bg-amber-50/50 p-3 rounded-xl border border-amber-200">
-              <div class="font-bold text-stone-700 mb-2 flex items-center">🌽 玉米穀</div>
-              <div class="space-y-2">
-                <div>
-                  <label class="text-xs text-stone-500 font-bold">昨日價格</label>
-                  <input type="number" id="input-prev-corn" class="w-full border border-stone-300 rounded-lg p-2 font-bold focus:ring-2 focus:ring-amber-500 outline-none" oninput="updatePricesFromInput()">
+            <div>
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="text-3xl bg-yellow-100 p-1.5 rounded-xl border border-yellow-300 shadow-sm">🌽</span>
+                    <div>
+                        <h2 class="text-xl font-black text-gray-800 leading-tight">玉米穀</h2>
+                        <p class="text-[11px] text-gray-400 font-bold">高纖美味 · 能量爆棚</p>
+                    </div>
                 </div>
-                <div>
-                  <label class="text-xs text-stone-500 font-bold">當日價格</label>
-                  <input type="number" id="input-price-corn" class="w-full border border-stone-300 rounded-lg p-2 font-bold focus:ring-2 focus:ring-amber-500 outline-none" oninput="updatePricesFromInput()">
+
+                <div class="grid grid-cols-2 gap-2 my-2">
+                    <div class="bg-slate-50 p-2 rounded-xl border border-slate-200 text-center">
+                        <span class="text-[11px] font-bold text-slate-400 block">昨日行情</span>
+                        <div class="text-lg md:text-xl font-black text-slate-700"><span id="prev-corn">100</span> <span class="text-xs text-slate-400 font-bold">元</span></div>
+                    </div>
+                    <div class="bg-amber-50 p-2 rounded-xl border border-amber-200 text-center">
+                        <span class="text-[11px] font-bold text-amber-600 block">當日行情</span>
+                        <div class="text-2xl md:text-3xl font-black text-amber-900 leading-tight"><span id="curr-corn">105</span> <span class="text-xs text-amber-700 font-bold">元</span></div>
+                    </div>
                 </div>
-              </div>
+
+                <div id="badge-corn" class="rounded-xl py-2 px-3 text-center transition-all duration-300 shadow-sm my-2 border-2">
+                    <div class="flex items-center justify-center gap-2">
+                        <i id="icon-corn" class="fa-solid text-xl"></i>
+                        <span id="diff-corn" class="text-xl md:text-2xl font-black">+5</span>
+                        <span id="percent-corn" class="text-xs md:text-sm font-bold">(+5.0%)</span>
+                    </div>
+                </div>
             </div>
 
-            <!-- 小麥穀輸入框 -->
-            <div class="bg-amber-50/50 p-3 rounded-xl border border-amber-200">
-              <div class="font-bold text-stone-700 mb-2 flex items-center">🌾 小麥穀</div>
-              <div class="space-y-2">
-                <div>
-                  <label class="text-xs text-stone-500 font-bold">昨日價格</label>
-                  <input type="number" id="input-prev-wheat" class="w-full border border-stone-300 rounded-lg p-2 font-bold focus:ring-2 focus:ring-amber-500 outline-none" oninput="updatePricesFromInput()">
+            <div class="bg-slate-50 p-2 rounded-xl border border-slate-100 flex flex-col justify-end">
+                <div class="text-[10px] font-bold text-slate-400 mb-1 flex justify-between">
+                    <span>歷史走勢圖</span>
+                    <span id="trend-corn" class="font-bold">看漲 ▲</span>
                 </div>
-                <div>
-                  <label class="text-xs text-stone-500 font-bold">當日價格</label>
-                  <input type="number" id="input-price-wheat" class="w-full border border-stone-300 rounded-lg p-2 font-bold focus:ring-2 focus:ring-amber-500 outline-none" oninput="updatePricesFromInput()">
+                <div class="h-16 md:h-20 w-full">
+                    <canvas id="chart-corn"></canvas>
                 </div>
-              </div>
+            </div>
+        </div>
+
+        <!-- 2. 小麥穀 (WHT) -->
+        <div id="card-wheat" class="stock-card bg-white rounded-2xl p-3 md:p-4 border-2 border-amber-200 shadow-md flex flex-col justify-between relative">
+            <div class="absolute top-0 right-0 bg-amber-400 text-amber-900 font-black text-[11px] px-3 py-1 rounded-bl-xl shadow-sm">
+                WHT
             </div>
 
-            <!-- 稻米穀輸入框 -->
-            <div class="bg-amber-50/50 p-3 rounded-xl border border-amber-200">
-              <div class="font-bold text-stone-700 mb-2 flex items-center">🍚 稻米穀</div>
-              <div class="space-y-2">
-                <div>
-                  <label class="text-xs text-stone-500 font-bold">昨日價格</label>
-                  <input type="number" id="input-prev-rice" class="w-full border border-stone-300 rounded-lg p-2 font-bold focus:ring-2 focus:ring-amber-500 outline-none" oninput="updatePricesFromInput()">
+            <div>
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="text-3xl bg-amber-100 p-1.5 rounded-xl border border-amber-300 shadow-sm">🌾</span>
+                    <div>
+                        <h2 class="text-xl font-black text-gray-800 leading-tight">小麥穀</h2>
+                        <p class="text-[11px] text-gray-400 font-bold">麵包香甜 · 營養滿分</p>
+                    </div>
                 </div>
-                <div>
-                  <label class="text-xs text-stone-500 font-bold">當日價格</label>
-                  <input type="number" id="input-price-rice" class="w-full border border-stone-300 rounded-lg p-2 font-bold focus:ring-2 focus:ring-amber-500 outline-none" oninput="updatePricesFromInput()">
+
+                <div class="grid grid-cols-2 gap-2 my-2">
+                    <div class="bg-slate-50 p-2 rounded-xl border border-slate-200 text-center">
+                        <span class="text-[11px] font-bold text-slate-400 block">昨日行情</span>
+                        <div class="text-lg md:text-xl font-black text-slate-700"><span id="prev-wheat">150</span> <span class="text-xs text-slate-400 font-bold">元</span></div>
+                    </div>
+                    <div class="bg-amber-50 p-2 rounded-xl border border-amber-200 text-center">
+                        <span class="text-[11px] font-bold text-amber-600 block">當日行情</span>
+                        <div class="text-2xl md:text-3xl font-black text-amber-900 leading-tight"><span id="curr-wheat">145</span> <span class="text-xs text-amber-700 font-bold">元</span></div>
+                    </div>
                 </div>
-              </div>
+
+                <div id="badge-wheat" class="rounded-xl py-2 px-3 text-center transition-all duration-300 shadow-sm my-2 border-2">
+                     <div class="flex items-center justify-center gap-2">
+                        <i id="icon-wheat" class="fa-solid text-xl"></i>
+                        <span id="diff-wheat" class="text-xl md:text-2xl font-black">-5</span>
+                        <span id="percent-wheat" class="text-xs md:text-sm font-bold">(-3.3%)</span>
+                    </div>
+                </div>
             </div>
 
-          </div>
+            <div class="bg-slate-50 p-2 rounded-xl border border-slate-100 flex flex-col justify-end">
+                <div class="text-[10px] font-bold text-slate-400 mb-1 flex justify-between">
+                    <span>歷史走勢圖</span>
+                    <span id="trend-wheat" class="font-bold">看跌 ▼</span>
+                </div>
+                <div class="h-16 md:h-20 w-full">
+                    <canvas id="chart-wheat"></canvas>
+                </div>
+            </div>
         </div>
 
-        <hr class="border-stone-200">
+        <!-- 3. 稻米穀 (RICE) -->
+        <div id="card-rice" class="stock-card bg-white rounded-2xl p-3 md:p-4 border-2 border-amber-200 shadow-md flex flex-col justify-between relative">
+            <div class="absolute top-0 right-0 bg-emerald-400 text-emerald-950 font-black text-[11px] px-3 py-1 rounded-bl-xl shadow-sm">
+                RICE
+            </div>
 
-        <!-- 2. 快報新聞設置 -->
-        <div>
-          <h4 class="text-base font-black text-stone-800 mb-3 flex items-center">
-            <span class="bg-amber-100 text-amber-800 text-xs px-2 py-0.5 rounded-md mr-2">Step 2</span>
-            發布穀倉新聞快報
-          </h4>
-          <div class="flex flex-col md:flex-row gap-2">
-            <input type="text" id="input-news" placeholder="輸入要顯示的新聞快報文字..." class="flex-1 border border-stone-300 rounded-xl p-2.5 font-bold focus:ring-2 focus:ring-amber-500 outline-none">
-            <button onclick="publishNews()" class="bg-stone-900 hover:bg-stone-800 text-white font-bold px-6 py-2.5 rounded-xl transition active:scale-95">
-              發布新聞
-            </button>
-          </div>
-          <div class="flex flex-wrap gap-2 mt-3 text-xs font-bold text-stone-600">
-            <span>快速範本：</span>
-            <button onclick="setNewsTemplate('🌞 湖北本週陽光明媚，三大穀物迎來罕見大豐收！')" class="bg-stone-100 hover:bg-amber-100 px-2.5 py-1 rounded-lg border">🌞 豐收特報</button>
-            <button onclick="setNewsTemplate('🐛 部分地區遭逢蟲害侵襲，糧食供給量大增預期受阻。')" class="bg-stone-100 hover:bg-amber-100 px-2.5 py-1 rounded-lg border">🐛 蟲害消息</button>
-            <button onclick="setNewsTemplate('🚛 湖北糧倉物流大塞車，各類穀物市場交易極度熱絡！')" class="bg-stone-100 hover:bg-amber-100 px-2.5 py-1 rounded-lg border">🚛 物流訊息</button>
-          </div>
+            <div>
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="text-3xl bg-emerald-100 p-1.5 rounded-xl border border-emerald-300 shadow-sm">🍚</span>
+                    <div>
+                        <h2 class="text-xl font-black text-gray-800 leading-tight">稻米穀</h2>
+                        <p class="text-[11px] text-gray-400 font-bold">主食首選 · 香Q滋味</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 my-2">
+                    <div class="bg-slate-50 p-2 rounded-xl border border-slate-200 text-center">
+                        <span class="text-[11px] font-bold text-slate-400 block">昨日行情</span>
+                        <div class="text-lg md:text-xl font-black text-slate-700"><span id="prev-rice">80</span> <span class="text-xs text-slate-400 font-bold">元</span></div>
+                    </div>
+                    <div class="bg-amber-50 p-2 rounded-xl border border-amber-200 text-center">
+                        <span class="text-[11px] font-bold text-amber-600 block">當日行情</span>
+                        <div class="text-2xl md:text-3xl font-black text-amber-900 leading-tight"><span id="curr-rice">80</span> <span class="text-xs text-amber-700 font-bold">元</span></div>
+                    </div>
+                </div>
+
+                <div id="badge-rice" class="rounded-xl py-2 px-3 text-center transition-all duration-300 shadow-sm my-2 border-2">
+                    <div class="flex items-center justify-center gap-2">
+                        <i id="icon-rice" class="fa-solid text-xl"></i>
+                        <span id="diff-rice" class="text-xl md:text-2xl font-black">0</span>
+                        <span id="percent-rice" class="text-xs md:text-sm font-bold">(0.0%)</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 p-2 rounded-xl border border-slate-100 flex flex-col justify-end">
+                <div class="text-[10px] font-bold text-slate-400 mb-1 flex justify-between">
+                    <span>歷史走勢圖</span>
+                    <span id="trend-rice" class="font-bold">平盤 ➖</span>
+                </div>
+                <div class="h-16 md:h-20 w-full">
+                    <canvas id="chart-rice"></canvas>
+                </div>
+            </div>
         </div>
 
-        <hr class="border-stone-200">
+    </main>
 
-        <!-- 3. 網址同步功能區 -->
-        <div class="bg-stone-50 p-4 rounded-2xl border border-stone-200 space-y-3">
-          <h4 class="text-base font-black text-stone-800 flex items-center">
-            <span class="bg-emerald-100 text-emerald-800 text-xs px-2 py-0.5 rounded-md mr-2">Sync</span>
-            跨裝置網址同步 (URL Sync)
-          </h4>
-          <p class="text-xs text-stone-500 font-bold">
-            您可以將目前調整好的所有股價與新聞打包成同步網址，傳給其他電腦或投影螢幕，開啟即自動載入相同資料！
-          </p>
-          <div class="flex flex-col md:flex-row gap-2">
-            <button onclick="copySyncURL()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-xl transition shadow active:scale-95 flex items-center justify-center space-x-1">
-              <span>🔗 複製帶同步數據的網址</span>
-            </button>
-            <button onclick="resetData()" class="bg-stone-200 hover:bg-stone-300 text-stone-700 font-bold px-4 py-2.5 rounded-xl transition active:scale-95">
-              🔄 恢復預設數據
-            </button>
-          </div>
+    <!-- 3. 獨立行情與新聞調整視窗 (Modal) -->
+    <div id="controlModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4" onclick="handleModalBackdropClick(event)">
+        <div class="bg-white rounded-3xl max-w-3xl w-full p-5 md:p-6 border-4 border-amber-400 shadow-2xl max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+            <!-- 視窗標題列 -->
+            <div class="flex items-center justify-between pb-3 mb-4 border-b-2 border-amber-100">
+                <div class="flex items-center gap-2.5">
+                    <span class="bg-amber-100 text-amber-900 p-2 rounded-xl text-lg font-black border border-amber-300">
+                        <i class="fa-solid fa-sliders"></i>
+                    </span>
+                    <div>
+                        <h2 class="text-xl font-black text-amber-950">行情與新聞調整面板</h2>
+                        <p class="text-xs text-slate-500 font-bold">修改後主畫面會即時連動，並自動同步至雲端資料庫</p>
+                    </div>
+                </div>
+                <button onclick="closeControlModal()" title="關閉視窗" class="bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 w-9 h-9 rounded-xl flex items-center justify-center transition cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- 價格修改區：昨日行情 vs 當日行情 -->
+            <div class="mb-4">
+                <div class="text-xs font-black text-amber-900 mb-2 flex items-center justify-between">
+                    <span><i class="fa-solid fa-coins mr-1"></i> 昨日與當日股價設定（元）</span>
+                    <span id="saveStatusHint" class="text-[11px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">等待連線中...</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-amber-50/80 p-3 rounded-2xl border-2 border-amber-200">
+                    <!-- 玉米穀 -->
+                    <div class="bg-white p-2.5 rounded-xl border border-amber-200 shadow-2xs">
+                        <div class="font-black text-amber-950 text-sm mb-2 flex items-center justify-between">
+                            <span>🌽 玉米穀</span>
+                            <span class="text-[10px] bg-yellow-200 text-amber-900 px-1.5 py-0.5 rounded font-bold">CORN</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <div>
+                                <label for="input-prev-corn" class="block text-[11px] font-bold text-slate-500 mb-1">昨日行情</label>
+                                <input type="number" min="0" id="input-prev-corn" class="w-full p-1.5 rounded-lg border border-slate-300 font-black text-center bg-slate-50 focus:outline-none focus:ring-2 focus:ring-amber-400" oninput="updatePricesFromInputs()">
+                            </div>
+                            <div>
+                                <label for="input-curr-corn" class="block text-[11px] font-bold text-amber-700 mb-1">當日行情</label>
+                                <input type="number" min="0" id="input-curr-corn" class="w-full p-1.5 rounded-lg border border-amber-400 font-black text-center bg-yellow-50 focus:outline-none focus:ring-2 focus:ring-amber-500" oninput="updatePricesFromInputs()">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 小麥穀 -->
+                    <div class="bg-white p-2.5 rounded-xl border border-amber-200 shadow-2xs">
+                        <div class="font-black text-amber-950 text-sm mb-2 flex items-center justify-between">
+                            <span>🌾 小麥穀</span>
+                            <span class="text-[10px] bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded font-bold">WHT</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <div>
+                                <label for="input-prev-wheat" class="block text-[11px] font-bold text-slate-500 mb-1">昨日行情</label>
+                                <input type="number" min="0" id="input-prev-wheat" class="w-full p-1.5 rounded-lg border border-slate-300 font-black text-center bg-slate-50 focus:outline-none focus:ring-2 focus:ring-amber-400" oninput="updatePricesFromInputs()">
+                            </div>
+                            <div>
+                                <label for="input-curr-wheat" class="block text-[11px] font-bold text-amber-700 mb-1">當日行情</label>
+                                <input type="number" min="0" id="input-curr-wheat" class="w-full p-1.5 rounded-lg border border-amber-400 font-black text-center bg-yellow-50 focus:outline-none focus:ring-2 focus:ring-amber-500" oninput="updatePricesFromInputs()">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 稻米穀 -->
+                    <div class="bg-white p-2.5 rounded-xl border border-amber-200 shadow-2xs">
+                        <div class="font-black text-amber-950 text-sm mb-2 flex items-center justify-between">
+                            <span>🍚 稻米穀</span>
+                            <span class="text-[10px] bg-emerald-200 text-emerald-950 px-1.5 py-0.5 rounded font-bold">RICE</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <div>
+                                <label for="input-prev-rice" class="block text-[11px] font-bold text-slate-500 mb-1">昨日行情</label>
+                                <input type="number" min="0" id="input-prev-rice" class="w-full p-1.5 rounded-lg border border-slate-300 font-black text-center bg-slate-50 focus:outline-none focus:ring-2 focus:ring-amber-400" oninput="updatePricesFromInputs()">
+                            </div>
+                            <div>
+                                <label for="input-curr-rice" class="block text-[11px] font-bold text-amber-700 mb-1">當日行情</label>
+                                <input type="number" min="0" id="input-curr-rice" class="w-full p-1.5 rounded-lg border border-amber-400 font-black text-center bg-yellow-50 focus:outline-none focus:ring-2 focus:ring-amber-500" oninput="updatePricesFromInputs()">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 市場模擬與資料操作 -->
+            <div class="mb-4">
+                <div class="text-xs font-black text-amber-900 mb-2">
+                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> 課堂行情模擬與資料管理
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <button onclick="randomizePrices()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 px-3 rounded-xl shadow-sm transition text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-dice"></i> 隨機波動
+                    </button>
+                    <button onclick="advanceNextDay()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-xl shadow-sm transition text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-forward"></i> 推進下一天
+                    </button>
+                    <button onclick="exportMarketData()" class="bg-sky-600 hover:bg-sky-700 text-white font-bold py-2 px-3 rounded-xl shadow-sm transition text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-file-export"></i> 匯出行情
+                    </button>
+                    <button onclick="resetDefaults()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold py-2 px-3 rounded-xl shadow-sm transition text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-rotate-left"></i> 重設初始值
+                    </button>
+                </div>
+                <!-- 匯出 JSON 預覽區 -->
+                <div id="exportBox" class="hidden mt-2.5 bg-slate-900 text-amber-100 p-3 rounded-xl border border-slate-700">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[11px] font-bold text-amber-300">目前行情 JSON 資料</span>
+                        <div class="flex items-center gap-2">
+                            <button onclick="copyExportData()" class="text-[11px] bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-2 py-0.5 rounded cursor-pointer">
+                                <i class="fa-regular fa-copy"></i> 複製
+                            </button>
+                            <button onclick="hideExportBox()" class="text-[11px] text-slate-400 hover:text-white cursor-pointer">收合</button>
+                        </div>
+                    </div>
+                    <textarea id="exportTextarea" readonly rows="3" class="w-full bg-slate-950 text-emerald-300 text-[11px] font-mono p-2 rounded-lg border border-slate-800 focus:outline-none"></textarea>
+                    <div id="copyFeedback" class="text-[11px] text-emerald-400 font-bold mt-1 hidden">已複製到剪貼簿！</div>
+                </div>
+            </div>
+
+            <!-- 新聞快報發布與快捷範本 -->
+            <div class="bg-amber-50 p-3 rounded-2xl border border-amber-200">
+                <label for="newsInput" class="block text-xs font-black text-amber-900 mb-1.5">
+                    <i class="fa-solid fa-bullhorn mr-1"></i> 發布穀倉新聞快報（顯示於上方跑馬燈）
+                </label>
+                <div class="flex gap-2 mb-2">
+                    <input type="text" id="newsInput" class="flex-1 p-2 rounded-xl border border-amber-300 text-xs font-bold bg-white focus:outline-none focus:ring-2 focus:ring-amber-400" placeholder="輸入最新穀倉新聞公告..." onkeydown="if(event.key==='Enter') updateNews()">
+                    <button onclick="updateNews()" class="bg-amber-800 hover:bg-amber-900 text-white font-bold px-4 py-2 rounded-xl text-xs shrink-0 shadow-sm cursor-pointer">
+                        發布公告
+                    </button>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" onclick="applyNewsPreset('☀️ 湖北天氣晴朗、雨水充沛，玉米與小麥迎來大豐收！')" class="text-[11px] bg-white hover:bg-amber-100 text-amber-900 font-bold px-2.5 py-1 rounded-lg border border-amber-200 cursor-pointer">
+                        ☀️ 豐收好天氣
+                    </button>
+                    <button type="button" onclick="applyNewsPreset('🐛 局部田區傳出輕微蟲害，農夫正加強巡視與防治！')" class="text-[11px] bg-white hover:bg-amber-100 text-amber-900 font-bold px-2.5 py-1 rounded-lg border border-amber-200 cursor-pointer">
+                        🐛 蟲害特報
+                    </button>
+                    <button type="button" onclick="applyNewsPreset('🚚 穀倉運輸車隊準時出發，稻米與小麥供應穩定！')" class="text-[11px] bg-white hover:bg-amber-100 text-amber-900 font-bold px-2.5 py-1 rounded-lg border border-amber-200 cursor-pointer">
+                        🚚 運輸穩定
+                    </button>
+                </div>
+            </div>
+
+            <!-- 底部完成按鈕 -->
+            <div class="mt-4 pt-3 border-t border-slate-100 flex justify-end">
+                <button onclick="closeControlModal()" class="bg-amber-700 hover:bg-amber-800 text-white font-black px-5 py-2 rounded-xl text-xs shadow cursor-pointer">
+                    完成並返回投影畫面
+                </button>
+            </div>
         </div>
-
-      </div>
-
-      <!-- Modal 底部關閉 -->
-      <div class="bg-stone-100 px-6 py-3 border-t border-stone-200 flex justify-end shrink-0">
-        <button onclick="toggleModal(false)" class="bg-stone-800 text-white font-bold px-6 py-2 rounded-xl hover:bg-stone-700 active:scale-95 transition">
-          完成並關閉
-        </button>
-      </div>
-
     </div>
-  </div>
 
-  <script>
-    // 初始資料狀態
-    const defaultData = {
-      day: 1,
-      news: "歡迎來到湖北穀倉股市行情！今日穀物交易熱烈開盤，請密切關注市場波動與行情資訊。",
-      stocks: {
-        corn: { price: 120, prev: 100, history: [95, 98, 102, 100, 105, 120] },
-        wheat: { price: 85, prev: 90, history: [100, 98, 95, 92, 90, 85] },
-        rice: { price: 150, prev: 150, history: [140, 145, 148, 150, 150, 150] }
-      }
-    };
+    <!-- JS 控制邏輯與 Firebase Realtime Database 同步 -->
+    <script type="module">
+        // 引入 Firebase SDK (v10 模組化版本)
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-    let state = JSON.parse(JSON.stringify(defaultData));
+        // =====================================================================
+        // 🔴 <script type="module">
+  // Import the functions you need from the SDKs you need
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
+  // TODO: Add SDKs for Firebase products that you want to use
+  // https://firebase.google.com/docs/web/setup#available-libraries
 
-    // 頁面初始化
-    window.addEventListener('DOMContentLoaded', () => {
-      // 檢查網址是否有同步 Hash 參數 (#sync=...)
-      if (window.location.hash.startsWith('#sync=')) {
-        try {
-          const encodedData = window.location.hash.replace('#sync=', '');
-          const decodedData = JSON.parse(decodeURIComponent(atob(encodedData)));
-          state = decodedData;
-        } catch (e) {
-          console.error('網址同步數據解析失敗:', e);
-          loadLocalData();
+  // Your web app's Firebase configuration
+  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+  const firebaseConfig = {
+    apiKey: "AIzaSyAvd96tLK4YNkXrT1YIt--Hfm6fb_uyRLA",
+    authDomain: "hbpsstock.firebaseapp.com",
+    databaseURL: "https://hbpsstock-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "hbpsstock",
+    storageBucket: "hbpsstock.firebasestorage.app",
+    messagingSenderId: "820579603997",
+    appId: "1:820579603997:web:490da467e6d108df1798f4",
+    measurementId: "G-KX04YXRN8T"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const analytics = getAnalytics(app);
+</script>
+        // 取得方式：Firebase Console -> 專案設定 (齒輪) -> 一般 -> 您的應用程式
+        // =====================================================================
+        const firebaseConfig = {
+            apiKey: "請填入你的_API_KEY",
+            authDomain: "請填入你的_PROJECT_ID.firebaseapp.com",
+            databaseURL: "https://請填入你的_PROJECT_ID-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "請填入你的_PROJECT_ID",
+            storageBucket: "請填入你的_PROJECT_ID.appspot.com",
+            messagingSenderId: "請填入你的_SENDER_ID",
+            appId: "請填入你的_APP_ID"
+        };
+        // =====================================================================
+
+        const STORAGE_KEY = 'hubei_granary_stock_v1';
+        const DB_PATH = 'hubei_granary/market_state';
+
+        let db = null;
+        let marketRef = null;
+        let isFirebaseReady = false;
+
+        // 預設核心資料庫
+        const DEFAULT_MARKET_STATE = {
+            news: '📢 今日湖北天氣晴朗，土地肥沃，穀物成長順利！請各位同學密切注意價格波動！',
+            stocks: {
+                corn: {
+                    name: '玉米穀',
+                    prev: 100,
+                    curr: 105,
+                    history: [92, 95, 98, 100, 105]
+                },
+                wheat: {
+                    name: '小麥穀',
+                    prev: 150,
+                    curr: 145,
+                    history: [160, 158, 152, 150, 145]
+                },
+                rice: {
+                    name: '稻米穀',
+                    prev: 80,
+                    curr: 80,
+                    history: [75, 78, 82, 80, 80]
+                }
+            }
+        };
+
+        // 執行期行情狀態
+        const stockData = {
+            corn: {
+                name: DEFAULT_MARKET_STATE.stocks.corn.name,
+                prev: DEFAULT_MARKET_STATE.stocks.corn.prev,
+                curr: DEFAULT_MARKET_STATE.stocks.corn.curr,
+                history: [...DEFAULT_MARKET_STATE.stocks.corn.history],
+                chart: null
+            },
+            wheat: {
+                name: DEFAULT_MARKET_STATE.stocks.wheat.name,
+                prev: DEFAULT_MARKET_STATE.stocks.wheat.prev,
+                curr: DEFAULT_MARKET_STATE.stocks.wheat.curr,
+                history: [...DEFAULT_MARKET_STATE.stocks.wheat.history],
+                chart: null
+            },
+            rice: {
+                name: DEFAULT_MARKET_STATE.stocks.rice.name,
+                prev: DEFAULT_MARKET_STATE.stocks.rice.prev,
+                curr: DEFAULT_MARKET_STATE.stocks.rice.curr,
+                history: [...DEFAULT_MARKET_STATE.stocks.rice.history],
+                chart: null
+            }
+        };
+
+        let currentNews = DEFAULT_MARKET_STATE.news;
+
+        // 更新頂部連線狀態顯示
+        function updateSyncStatusUI(status, text) {
+            const badge = document.getElementById('syncStatusBadge');
+            const hint = document.getElementById('saveStatusHint');
+
+            if (status === 'connected') {
+                if (badge) {
+                    badge.className = "hidden sm:inline-flex items-center gap-1.5 bg-emerald-950/80 text-emerald-300 border border-emerald-500/60 px-2.5 py-1 rounded-xl text-[11px] font-bold";
+                    badge.innerHTML = `<i class="fa-solid fa-cloud"></i> ${text}`;
+                }
+                if (hint) {
+                    hint.className = "text-[11px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200";
+                    hint.textContent = text;
+                }
+            } else if (status === 'saving') {
+                if (hint) {
+                    hint.textContent = "雲端同步中...";
+                }
+            } else {
+                if (badge) {
+                    badge.className = "hidden sm:inline-flex items-center gap-1.5 bg-red-950/80 text-red-200 border border-red-400/60 px-2.5 py-1 rounded-xl text-[11px] font-bold";
+                    badge.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> ${text}`;
+                }
+                if (hint) {
+                    hint.className = "text-[11px] text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300";
+                    hint.textContent = text;
+                }
+            }
         }
-      } else {
-        loadLocalData();
-      }
 
-      renderAll();
-    });
+        // 套用讀取到的資料物件至畫面
+        function applyMarketPayload(parsed) {
+            if (!parsed) return;
 
-    // 載入本地快取
-    function loadLocalData() {
-      const saved = localStorage.getItem('hubei_stock_state');
-      if (saved) {
-        try { state = JSON.parse(saved); } catch(e){}
-      }
-    }
+            if (typeof parsed.news === 'string' && parsed.news.trim() !== '') {
+                currentNews = parsed.news;
+            }
 
-    // 儲存至本地快取
-    function saveLocalData() {
-      localStorage.setItem('hubei_stock_state', JSON.stringify(state));
-    }
+            if (parsed.stocks) {
+                ['corn', 'wheat', 'rice'].forEach(key => {
+                    const saved = parsed.stocks[key];
+                    if (saved) {
+                        stockData[key].prev = Number.isFinite(Number(saved.prev)) ? Math.max(0, Number(saved.prev)) : stockData[key].prev;
+                        stockData[key].curr = Number.isFinite(Number(saved.curr)) ? Math.max(0, Number(saved.curr)) : stockData[key].curr;
+                        if (Array.isArray(saved.history) && saved.history.length >= 2) {
+                            stockData[key].history = saved.history.map(v => Math.max(0, Number(v) || 0));
+                        }
+                    }
+                });
+            }
 
-    // 渲染全畫面
-    function renderAll() {
-      document.getElementById('dayCounter').innerText = `Day ${state.day}`;
-      document.getElementById('newsMarquee').innerText = state.news;
-      document.getElementById('input-news').value = state.news;
-
-      ['corn', 'wheat', 'rice'].forEach(key => {
-        const item = state.stocks[key];
-        const diff = item.price - item.prev;
-        const percent = item.prev === 0 ? 0 : ((diff / item.prev) * 100).toFixed(2);
-        
-        // 更新顯示文字
-        document.getElementById(`price-${key}`).innerText = item.price;
-        document.getElementById(`prev-${key}`).innerText = `$${item.prev}`;
-        
-        // 更新 Modal 輸入框
-        document.getElementById(`input-price-${key}`).value = item.price;
-        document.getElementById(`input-prev-${key}`).value = item.prev;
-
-        // 計算漲跌樣式 (台灣股市慣例：漲為紅、跌為綠)
-        const badge = document.getElementById(`badge-${key}`);
-        const icon = document.getElementById(`icon-${key}`);
-        const percentSpan = document.getElementById(`changePercent-${key}`);
-        const diffSpan = document.getElementById(`diff-${key}`);
-        const card = document.getElementById(`card-${key}`);
-        const sparkline = document.getElementById(`sparkline-${key}`);
-
-        if (diff > 0) {
-          badge.className = "px-3 py-1 rounded-full text-sm font-black text-white bg-red-500 shadow-sm flex items-center space-x-1";
-          icon.innerText = "▲";
-          percentSpan.innerText = `+${percent}%`;
-          diffSpan.innerText = `+${diff}`;
-          diffSpan.className = "font-black text-lg text-red-600";
-          card.className = "bg-white rounded-2xl border-2 border-red-200 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all";
-          sparkline.className = "w-full h-12 stroke-current text-red-500 fill-none";
-        } else if (diff < 0) {
-          badge.className = "px-3 py-1 rounded-full text-sm font-black text-white bg-emerald-600 shadow-sm flex items-center space-x-1";
-          icon.innerText = "▼";
-          percentSpan.innerText = `${percent}%`;
-          diffSpan.innerText = `${diff}`;
-          diffSpan.className = "font-black text-lg text-emerald-600";
-          card.className = "bg-white rounded-2xl border-2 border-emerald-200 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all";
-          sparkline.className = "w-full h-12 stroke-current text-emerald-600 fill-none";
-        } else {
-          badge.className = "px-3 py-1 rounded-full text-sm font-black text-white bg-stone-400 shadow-sm flex items-center space-x-1";
-          icon.innerText = "➖";
-          percentSpan.innerText = "0.00%";
-          diffSpan.innerText = "0";
-          diffSpan.className = "font-black text-lg text-stone-500";
-          card.className = "bg-white rounded-2xl border-2 border-stone-200 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all";
-          sparkline.className = "w-full h-12 stroke-current text-stone-400 fill-none";
+            syncInputFields();
+            renderNews();
+            renderAll(false); // 來自遠端或本機載入的資料，不再重複觸發寫入
         }
 
-        // 繪製 Sparkline 圖表
-        drawSparkline(key, item.history);
-      });
+        // 初始化 Firebase 連線與即時監聽
+        function initFirebaseSync() {
+            // 檢查使用者是否已填入設定
+            if (!firebaseConfig.databaseURL || firebaseConfig.databaseURL.includes("請填入你的")) {
+                console.warn("尚未填入 firebaseConfig，目前僅使用本機 localStorage 運作。");
+                updateSyncStatusUI('offline', '尚未設定雲端 (僅本機)');
+                loadFromLocalStorage();
+                return;
+            }
 
-      saveLocalData();
-    }
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getDatabase(app);
+                marketRef = ref(db, DB_PATH);
 
-    // 繪製 SVG Sparkline
-    function drawSparkline(key, history) {
-      if (!history || history.length < 2) return;
-      const svgPath = document.getElementById(`path-${key}`);
-      const min = Math.min(...history) * 0.9;
-      const max = Math.max(...history) * 1.1;
-      const range = max - min || 1;
+                // 監聽雲端資料庫變更（包含首次開啟與其他電腦修改時的即時推送）
+                onValue(marketRef, (snapshot) => {
+                    isFirebaseReady = true;
+                    updateSyncStatusUI('connected', '☁️ 雲端即時同步中');
 
-      const points = history.map((val, idx) => {
-        const x = (idx / (history.length - 1)) * 100;
-        const y = 30 - ((val - min) / range) * 25;
-        return `${x.toFixed(1)} ${y.toFixed(1)}`;
-      });
-
-      svgPath.setAttribute('d', `M ${points.join(' L ')}`);
-    }
-
-    // 從輸入框更新價格
-    function updatePricesFromInput() {
-      ['corn', 'wheat', 'rice'].forEach(key => {
-        const p = parseFloat(document.getElementById(`input-price-${key}`).value) || 0;
-        const prev = parseFloat(document.getElementById(`input-prev-${key}`).value) || 0;
-        
-        state.stocks[key].price = p;
-        state.stocks[key].prev = prev;
-        
-        // 更新歷史紀錄最後一筆
-        if (state.stocks[key].history.length > 0) {
-          state.stocks[key].history[state.stocks[key].history.length - 1] = p;
+                    const data = snapshot.val();
+                    if (data) {
+                        applyMarketPayload(data);
+                        // 同時備份一份到 localStorage
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                    } else {
+                        // 若雲端資料庫還是空的，將初始值寫入雲端建立第一筆資料
+                        saveMarketState();
+                    }
+                }, (error) => {
+                    console.error("Firebase 讀取失敗：", error);
+                    updateSyncStatusUI('offline', '雲端連線失敗 (退回本機)');
+                    loadFromLocalStorage();
+                });
+            } catch (err) {
+                console.error("Firebase 初始化錯誤：", err);
+                updateSyncStatusUI('offline', '設定碼格式錯誤');
+                loadFromLocalStorage();
+            }
         }
-      });
-      renderAll();
-    }
 
-    // 隨機波動
-    function randomFluctuate() {
-      ['corn', 'wheat', 'rice'].forEach(key => {
-        const current = state.stocks[key].price;
-        const delta = Math.floor(Math.random() * 21) - 10; // -10 ~ +10
-        const newPrice = Math.max(10, current + delta);
-        
-        state.stocks[key].prev = current;
-        state.stocks[key].price = newPrice;
-        state.stocks[key].history.push(newPrice);
-        if (state.stocks[key].history.length > 8) state.stocks[key].history.shift();
-      });
-      renderAll();
-    }
-
-    // 推進至下一天
-    function nextDay() {
-      state.day += 1;
-      randomFluctuate();
-    }
-
-    // 發布新聞
-    function publishNews() {
-      const text = document.getElementById('input-news').value.trim();
-      if (text) {
-        state.news = text;
-        renderAll();
-      }
-    }
-
-    function setNewsTemplate(msg) {
-      document.getElementById('input-news').value = msg;
-      publishNews();
-    }
-
-    // 開啟/關閉 Modal
-    function toggleModal(show) {
-      const modal = document.getElementById('controlModal');
-      if (show) {
-        modal.classList.remove('hidden');
-      } else {
-        modal.classList.add('hidden');
-      }
-    }
-
-    // 複製同步網址
-    function copySyncURL() {
-      const base64Data = btoa(encodeURIComponent(JSON.stringify(state)));
-      const syncURL = `${window.location.origin}${window.location.pathname}#sync=${base64Data}`;
-      
-      navigator.clipboard.writeText(syncURL).then(() => {
-        alert("✅ 同步網址已成功複製至剪貼簿！您可以發送此連結給其他裝置開啟。");
-      }).catch(err => {
-        prompt("請手動複製下方同步網址：", syncURL);
-      });
-    }
-
-    // 重設數據
-    function resetData() {
-      if (confirm("確定要將價格與紀錄恢復至初始預設狀態嗎？")) {
-        state = JSON.parse(JSON.stringify(defaultData));
-        window.location.hash = '';
-        renderAll();
-      }
-    }
-
-    // 全螢幕切換
-    function toggleFullscreen() {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(e => {});
-      } else {
-        if (document.exitFullscreen) {
-          document.exitFullscreen();
+        // 本機備援讀取
+        function loadFromLocalStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    applyMarketPayload(JSON.parse(raw));
+                }
+            } catch (err) {
+                console.warn('讀取本機儲存失敗：', err);
+            }
         }
-      }
-    }
-  </script>
+
+        // 儲存目前行情與新聞至 Firebase 雲端與 localStorage
+        function saveMarketState() {
+            const payload = {
+                updatedAt: Date.now(),
+                news: currentNews,
+                stocks: {
+                    corn: { prev: stockData.corn.prev, curr: stockData.corn.curr, history: stockData.corn.history },
+                    wheat: { prev: stockData.wheat.prev, curr: stockData.wheat.curr, history: stockData.wheat.history },
+                    rice: { prev: stockData.rice.prev, curr: stockData.rice.curr, history: stockData.rice.history }
+                }
+            };
+
+            // 1. 儲存至本機備份
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            } catch (err) {
+                console.warn('儲存至 localStorage 失敗：', err);
+            }
+
+            // 2. 寫入 Firebase 雲端資料庫
+            if (isFirebaseReady && marketRef) {
+                updateSyncStatusUI('saving', '雲端同步中...');
+                set(marketRef, payload)
+                    .then(() => {
+                        updateSyncStatusUI('connected', '☁️ 已同步至所有電腦');
+                    })
+                    .catch((err) => {
+                        console.error('寫入 Firebase 失敗：', err);
+                        updateSyncStatusUI('offline', '雲端寫入失敗');
+                    });
+            }
+        }
+
+        // 初始化頁面
+        window.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            syncInputFields();
+            renderNews();
+            renderAll(false);
+            initFirebaseSync();
+        });
+
+        // 開啟 / 關閉獨立調整視窗
+        window.openControlModal = function() {
+            syncInputFields();
+            const modal = document.getElementById('controlModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeControlModal = function() {
+            const modal = document.getElementById('controlModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            hideExportBox();
+        };
+
+        window.handleModalBackdropClick = function(event) {
+            if (event.target && event.target.id === 'controlModal') {
+                window.closeControlModal();
+            }
+        };
+
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                const modal = document.getElementById('controlModal');
+                if (modal && !modal.classList.contains('hidden')) {
+                    window.closeControlModal();
+                }
+            }
+        });
+
+        // 初始化 Sparkline 簡易折線圖
+        function initCharts() {
+            const keys = ['corn', 'wheat', 'rice'];
+            keys.forEach(key => {
+                const canvasEl = document.getElementById(`chart-${key}`);
+                if (!canvasEl || typeof Chart === 'undefined') return;
+                const ctx = canvasEl.getContext('2d');
+                stockData[key].chart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: ['D1', 'D2', 'D3', '昨日', '當日'],
+                        datasets: [{
+                            data: stockData[key].history,
+                            borderColor: '#D97706',
+                            borderWidth: 2.5,
+                            pointRadius: 2.5,
+                            pointBackgroundColor: '#D97706',
+                            tension: 0.3,
+                            fill: false
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: { duration: 300 },
+                        plugins: { legend: { display: false }, tooltip: { enabled: true } },
+                        scales: {
+                            x: { display: false },
+                            y: { display: false }
+                        }
+                    }
+                });
+            });
+        }
+
+        function renderNews() {
+            const marqueeEl = document.getElementById('marqueeText');
+            if (marqueeEl && marqueeEl.innerText !== currentNews) {
+                marqueeEl.innerText = currentNews;
+            }
+        }
+
+        // 畫面連動更新邏輯
+        function renderAll(shouldSave = true) {
+            const keys = ['corn', 'wheat', 'rice'];
+
+            keys.forEach(key => {
+                const data = stockData[key];
+                const prev = Number(data.prev);
+                const curr = Number(data.curr);
+                const diff = curr - prev;
+                const percent = prev === 0 ? (curr > 0 ? '100.0' : '0.0') : ((diff / prev) * 100).toFixed(1);
+
+                document.getElementById(`prev-${key}`).innerText = prev;
+                document.getElementById(`curr-${key}`).innerText = curr;
+
+                const badgeEl = document.getElementById(`badge-${key}`);
+                const iconEl = document.getElementById(`icon-${key}`);
+                const diffEl = document.getElementById(`diff-${key}`);
+                const percentEl = document.getElementById(`percent-${key}`);
+                const trendEl = document.getElementById(`trend-${key}`);
+
+                // 台股慣例：漲為紅 (+/▲)，跌為綠 (-/▼)
+                if (diff > 0) {
+                    badgeEl.className = "rounded-xl py-2 px-3 text-center transition-all duration-300 shadow-sm my-2 border-2 bg-red-50 border-red-300 text-red-600";
+                    iconEl.className = "fa-solid fa-caret-up text-xl text-red-600 animate-bounce";
+                    diffEl.innerText = `▲ +${diff}`;
+                    percentEl.innerText = `(+${percent}%)`;
+                    trendEl.innerText = "看漲 ▲";
+                    trendEl.className = "font-bold text-red-600";
+                    updateChartColor(data.chart, '#DC2626');
+                } else if (diff < 0) {
+                    badgeEl.className = "rounded-xl py-2 px-3 text-center transition-all duration-300 shadow-sm my-2 border-2 bg-emerald-50 border-emerald-300 text-emerald-600";
+                    iconEl.className = "fa-solid fa-caret-down text-xl text-emerald-600 animate-bounce";
+                    diffEl.innerText = `▼ ${diff}`;
+                    percentEl.innerText = `(${percent}%)`;
+                    trendEl.innerText = "看跌 ▼";
+                    trendEl.className = "font-bold text-emerald-600";
+                    updateChartColor(data.chart, '#16A34A');
+                } else {
+                    badgeEl.className = "rounded-xl py-2 px-3 text-center transition-all duration-300 shadow-sm my-2 border-2 bg-slate-100 border-slate-300 text-slate-600";
+                    iconEl.className = "fa-solid fa-minus text-lg text-slate-500";
+                    diffEl.innerText = `➖ 0`;
+                    percentEl.innerText = `(0.0%)`;
+                    trendEl.innerText = "平盤 ➖";
+                    trendEl.className = "font-bold text-slate-500";
+                    updateChartColor(data.chart, '#64748B');
+                }
+
+                if (data.history.length >= 2) {
+                    data.history[data.history.length - 2] = prev;
+                    data.history[data.history.length - 1] = curr;
+                }
+                if (data.chart) {
+                    data.chart.data.datasets[0].data = data.history;
+                    data.chart.update();
+                }
+            });
+
+            if (shouldSave) {
+                saveMarketState();
+            }
+        }
+
+        function updateChartColor(chart, color) {
+            if (!chart) return;
+            chart.data.datasets[0].borderColor = color;
+            chart.data.datasets[0].pointBackgroundColor = color;
+        }
+
+        function syncInputFields() {
+            const keys = ['corn', 'wheat', 'rice'];
+            keys.forEach(key => {
+                const prevInput = document.getElementById(`input-prev-${key}`);
+                const currInput = document.getElementById(`input-curr-${key}`);
+                if (prevInput && document.activeElement !== prevInput) {
+                    prevInput.value = stockData[key].prev;
+                }
+                if (currInput && document.activeElement !== currInput) {
+                    currInput.value = stockData[key].curr;
+                }
+            });
+        }
+
+        window.updatePricesFromInputs = function() {
+            const keys = ['corn', 'wheat', 'rice'];
+            keys.forEach(key => {
+                const prevRaw = document.getElementById(`input-prev-${key}`).value;
+                const currRaw = document.getElementById(`input-curr-${key}`).value;
+                const prevVal = prevRaw === '' ? 0 : Math.max(0, Number(prevRaw) || 0);
+                const currVal = currRaw === '' ? 0 : Math.max(0, Number(currRaw) || 0);
+                stockData[key].prev = prevVal;
+                stockData[key].curr = currVal;
+            });
+            renderAll(true);
+        };
+
+        window.randomizePrices = function() {
+            const keys = ['corn', 'wheat', 'rice'];
+            keys.forEach(key => {
+                const current = stockData[key].curr;
+                const changePercent = (Math.random() * 0.3 - 0.15);
+                let newPrice = Math.round(current * (1 + changePercent));
+                if (newPrice <= 0) newPrice = 5;
+
+                stockData[key].prev = current;
+                stockData[key].curr = newPrice;
+                
+                stockData[key].history.shift();
+                stockData[key].history.push(newPrice);
+            });
+
+            syncInputFields();
+            renderAll(true);
+        };
+
+        window.advanceNextDay = function() {
+            const keys = ['corn', 'wheat', 'rice'];
+            keys.forEach(key => {
+                stockData[key].prev = stockData[key].curr;
+                const delta = Math.floor(Math.random() * 11) - 5;
+                stockData[key].curr = Math.max(5, stockData[key].curr + delta);
+
+                stockData[key].history.shift();
+                stockData[key].history.push(stockData[key].curr);
+            });
+
+            syncInputFields();
+            renderAll(true);
+        };
+
+        window.resetDefaults = function() {
+            stockData.corn.prev = DEFAULT_MARKET_STATE.stocks.corn.prev;
+            stockData.corn.curr = DEFAULT_MARKET_STATE.stocks.corn.curr;
+            stockData.corn.history = [...DEFAULT_MARKET_STATE.stocks.corn.history];
+
+            stockData.wheat.prev = DEFAULT_MARKET_STATE.stocks.wheat.prev;
+            stockData.wheat.curr = DEFAULT_MARKET_STATE.stocks.wheat.curr;
+            stockData.wheat.history = [...DEFAULT_MARKET_STATE.stocks.wheat.history];
+
+            stockData.rice.prev = DEFAULT_MARKET_STATE.stocks.rice.prev;
+            stockData.rice.curr = DEFAULT_MARKET_STATE.stocks.rice.curr;
+            stockData.rice.history = [...DEFAULT_MARKET_STATE.stocks.rice.history];
+
+            currentNews = DEFAULT_MARKET_STATE.news;
+
+            syncInputFields();
+            renderNews();
+            renderAll(true);
+        };
+
+        window.exportMarketData = function() {
+            const dataObj = {
+                updatedAt: new Date().toISOString(),
+                news: currentNews,
+                stocks: {
+                    corn: { name: stockData.corn.name, prev: stockData.corn.prev, curr: stockData.corn.curr, history: stockData.corn.history },
+                    wheat: { name: stockData.wheat.name, prev: stockData.wheat.prev, curr: stockData.wheat.curr, history: stockData.wheat.history },
+                    rice: { name: stockData.rice.name, prev: stockData.rice.prev, curr: stockData.rice.curr, history: stockData.rice.history }
+                }
+            };
+            const box = document.getElementById('exportBox');
+            const textarea = document.getElementById('exportTextarea');
+            const feedback = document.getElementById('copyFeedback');
+            if (textarea) textarea.value = JSON.stringify(dataObj, null, 2);
+            if (feedback) feedback.classList.add('hidden');
+            if (box) box.classList.remove('hidden');
+        };
+
+        window.hideExportBox = function() {
+            const box = document.getElementById('exportBox');
+            if (box) box.classList.add('hidden');
+        };
+
+        window.copyExportData = function() {
+            const textarea = document.getElementById('exportTextarea');
+            const feedback = document.getElementById('copyFeedback');
+            if (!textarea) return;
+            textarea.select();
+            navigator.clipboard.writeText(textarea.value);
+            if (feedback) feedback.classList.remove('hidden');
+        };
+
+        window.applyNewsPreset = function(text) {
+            currentNews = text.startsWith('📢') ? text : `📢 ${text}`;
+            renderNews();
+            saveMarketState();
+        };
+
+        window.updateNews = function() {
+            const input = document.getElementById('newsInput');
+            if (input && input.value.trim() !== '') {
+                currentNews = `📢 ${input.value.trim()}`;
+                renderNews();
+                saveMarketState();
+                input.value = '';
+            }
+        };
+
+        window.toggleFullscreen = function() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => console.log(err));
+                document.getElementById('fullscreenBtnText').innerText = '退出';
+                document.getElementById('fullscreenIcon').className = 'fa-solid fa-compress';
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+                document.getElementById('fullscreenBtnText').innerText = '全螢幕';
+                document.getElementById('fullscreenIcon').className = 'fa-solid fa-expand';
+            }
+        };
+    </script>
 </body>
 </html>
